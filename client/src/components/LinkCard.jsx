@@ -15,7 +15,7 @@ import {
 import { QRCodeCanvas } from "qrcode.react";
 
 const API_URL = (
-  import.meta.env.VITE_SERVER_URL || "http://localhost:5000"
+  import.meta.env.VITE_SERVER_URL || (import.meta.env.DEV ? "http://localhost:5000" : "https://shrink-url-six.vercel.app")
 ).replace(/\/+$/, "");
 
 function shortUrl(code) {
@@ -48,7 +48,7 @@ function formatNumber(value) {
   );
 }
 
-export default function LinkCard({ link, onDelete }) {
+export default function LinkCard({ link, onDelete, onEdit }) {
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -59,6 +59,10 @@ export default function LinkCard({ link, onDelete }) {
   const originalUrl = link.originalUrl || link.longUrl || "";
   const clicks = Number(link.clicks) || 0;
   const createdAt = link.createdAt || link.created_at;
+  const expiryDate = link.expiresAt ? new Date(link.expiresAt) : null;
+  const isExpired = expiryDate && expiryDate <= new Date();
+  const limitReached = link.maxClicks != null && clicks >= Number(link.maxClicks);
+  const isInactive = link.isActive === false || isExpired || limitReached;
 
   async function copyLink() {
     try {
@@ -175,9 +179,10 @@ export default function LinkCard({ link, onDelete }) {
           </div>
 
           <div className="ll-link-heading">
+            {link.title && <strong className="ll2-card-title">{link.title}</strong>}
             <a
               className="ll-short-url"
-              href={url}
+              href={isInactive ? undefined : url}
               target="_blank"
               rel="noreferrer"
               title={url}
@@ -208,6 +213,26 @@ export default function LinkCard({ link, onDelete }) {
                 <BarChart3 size={14} />
                 Link details
               </span>
+
+              {link.maxClicks != null && (
+                <>
+                  <span className="ll-meta-separator">•</span>
+                  <span>{clicks}/{link.maxClicks} clicks used</span>
+                </>
+              )}
+
+              {expiryDate && (
+                <>
+                  <span className="ll-meta-separator">•</span>
+                  <span>Expires {formatDate(expiryDate)}</span>
+                </>
+              )}
+
+              {(link.maxClicks != null || expiryDate) && (
+                <span className={`ll-expiry-status ${isInactive ? "inactive" : "active"}`}>
+                  {isInactive ? "Deactivated" : "Active with limits"}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -245,15 +270,24 @@ export default function LinkCard({ link, onDelete }) {
             <span>WhatsApp</span>
           </button>
 
-          <button
-            type="button"
-            className="ll-icon-button ll-delete-button"
-            onClick={handleDelete}
-            title="Delete link"
-            aria-label="Delete link"
-          >
-            <Trash2 size={18} />
-          </button>
+          {typeof onEdit === "function" && (
+            <button type="button" className="ll-button" onClick={() => onEdit(link)} title="Edit destination, alias or expiry">
+              <CalendarDays size={16} />
+              <span>Edit</span>
+            </button>
+          )}
+
+          {typeof onDelete === "function" && (
+            <button
+              type="button"
+              className="ll-icon-button ll-delete-button"
+              onClick={handleDelete}
+              title="Delete link"
+              aria-label="Delete link"
+            >
+              <Trash2 size={18} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -280,15 +314,13 @@ export default function LinkCard({ link, onDelete }) {
           </span>
         </div>
 
-        <a
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          className="ll-open-link"
-        >
-          Open link
-          <ExternalLink size={15} />
-        </a>
+        {isInactive ? (
+          <span className="ll-open-link ll-open-link-disabled" aria-disabled="true">Unavailable</span>
+        ) : (
+          <a href={url} target="_blank" rel="noreferrer" className="ll-open-link">
+            Open link <ExternalLink size={15} />
+          </a>
+        )}
       </div>
 
       {showQr && (

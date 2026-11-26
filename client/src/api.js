@@ -1,5 +1,5 @@
 const API_URL = (
-  import.meta.env.VITE_SERVER_URL || "http://localhost:5000"
+  import.meta.env.VITE_SERVER_URL || (import.meta.env.DEV ? "http://localhost:5000" : "https://shrink-url-six.vercel.app")
 ).replace(/\/+$/, "");
 
 export async function api(path, options = {}) {
